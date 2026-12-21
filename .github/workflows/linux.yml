@@ -1,0 +1,45 @@
+name: Linux
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    name: Debian 13 · build and test
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 18
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: rhi
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git g++ cmake ninja-build pkg-config python3 \
+            qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools \
+            libqt6opengl6-dev libqt6svg6 libmpv-dev ffmpeg libxcb-cursor0 \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+            qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window \
+            qml6-module-qtqml-workerscript qml6-module-qtqml-models \
+            desktop-file-utils fonts-dejavu-core xvfb xauth libgl1-mesa-dri libglx-mesa0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAKI_TESTS=ON
+          cmake --build build --parallel 2
+      - name: Test playback under Xvfb
+        run: xvfb-run -a -s "-screen 0 1600x900x24" ctest --test-dir build --output-on-failure
+      - name: Check installation
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          desktop-file-validate stage/share/applications/*.desktop
+          QT_QPA_PLATFORM=offscreen stage/bin/aki-player --version

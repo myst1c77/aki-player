@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Aki Player
+GenericName=Anime Video Player
+GenericName[ru]=Плеер для аниме
+Comment=Watch local videos with Anime4K and frame interpolation
+Comment[ru]=Смотри локальные видео с Anime4K и повышением частоты кадров
+Exec=aki-player %f
+Icon=io.github.myst1c77.AkiPlayer
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Video;Player;Qt;
+Keywords=Anime;Aki;Anime4K;RIFE;mpv;FPS;video;
+Keywords[ru]=Аниме;Плеер;Видео;Аки;Anime4K;RIFE;mpv;FPS;

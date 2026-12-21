@@ -1,0 +1,33 @@
+name: Playback issue / Ошибка воспроизведения
+description: Report a crash, incorrect frame rate, visual artifact or audio issue.
+title: "[Playback] "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened? / Что произошло?
+      description: Include steps, expected behavior and actual behavior. Please omit private files, URLs and usernames.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System / Система
+      placeholder: Fedora 44 · KDE Wayland · RTX 4070 SUPER · driver version · 144 Hz
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Aki version and installation method / Версия и способ установки
+      placeholder: 1.0.0 · RPM
+  - type: input
+    id: playback
+    attributes:
+      label: Source and profile / Исходник и профиль
+      placeholder: 1080p 23.976 fps HEVC 10-bit → 60 fps · Auto (RIFE) · 1440p
+  - type: textarea
+    id: stats
+    attributes:
+      label: Diagnostics / Диагностика
+      description: Press I for stats. Does F1 (source) help? Share only media you can publish.
