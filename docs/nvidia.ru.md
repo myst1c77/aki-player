@@ -12,7 +12,7 @@
 ```sh
 sudo dnf install gcc-c++ pkgconf-pkg-config vapoursynth-devel python3-vapoursynth \
   python3-pip curl 7zip
-git clone --branch v1.0.0 --depth 1 https://github.com/myst1c77/aki-player.git aki-gpu
+git clone --branch v1.1.0 --depth 1 https://github.com/myst1c77/aki-player.git aki-gpu
 cd aki-gpu
 ./tools/setup-nvidia.sh
 ```

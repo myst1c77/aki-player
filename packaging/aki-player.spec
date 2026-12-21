@@ -1,5 +1,5 @@
 Name:           aki-player
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Linux video player with Anime4K and frame interpolation
 License:        GPL-3.0-only AND MIT AND ISC
@@ -53,5 +53,8 @@ QT_QPA_PLATFORM=offscreen %{buildroot}%{_bindir}/aki-player --version
 %doc %{_datadir}/doc/aki-player/
 
 %changelog
+* Mon Dec 21 2026 myst1c77 <105101114+myst1c77@users.noreply.github.com> - 1.1.0-1
+- Keep the timeline steady during seeks and show play and pause animations
+
 * Mon Dec 21 2026 myst1c77 <105101114+myst1c77@users.noreply.github.com> - 1.0.0-1
 - First Linux release with Anime4K and frame interpolation

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(AkiPlayer VERSION 1.0.0 LANGUAGES CXX)
+project(AkiPlayer VERSION 1.1.0 LANGUAGES CXX)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "Aki Player currently targets Linux.")

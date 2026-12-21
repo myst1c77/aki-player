@@ -1,8 +1,10 @@
 # Aki Player
 
-[English](README.md) · [Демо за 16 секунд](https://github.com/myst1c77/aki-player/releases/download/v1.0.0/Aki-Player-demo-ru.mp4) · [Скачать для Fedora](https://github.com/myst1c77/aki-player/releases/latest) · [Собрать под Linux](docs/build.ru.md) · [Настроить NVIDIA](docs/nvidia.ru.md)
+[English](README.md) · [Посмотреть демо](https://github.com/myst1c77/aki-player/releases/download/v1.1.0/Aki-Player-demo-ru.mp4) · [Скачать для Fedora](https://github.com/myst1c77/aki-player/releases/latest) · [Собрать под Linux](docs/build.ru.md) · [Настроить NVIDIA](docs/nvidia.ru.md)
 
 Плеер для просмотра аниме на Linux. Перетащи серию в окно, выбери разрешение и частоту кадров, нажми **«Смотреть»**. Anime4K и интерполяция работают во время просмотра. Исходный файл остаётся без изменений.
+
+**[Что нового в 1.1](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0)** · При перемотке ползунок остаётся на выбранной отметке. Нажми **Пробел** или щёлкни по видео, чтобы увидеть анимацию паузы и воспроизведения.
 
 ![Главный экран Aki Player на Linux](docs/images/home-ru.png)
 
@@ -19,7 +21,7 @@
 **Fedora 44 · x86-64** — скачай RPM со страницы [релизов](https://github.com/myst1c77/aki-player/releases/latest). В папке загрузки открой терминал и выполни
 
 ```sh
-sudo dnf install ./aki-player-1.0.0-1.fc44.x86_64.rpm
+sudo dnf install ./aki-player-1.1.0-1.fc44.x86_64.rpm
 aki-player
 ```
 

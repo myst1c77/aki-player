@@ -1,8 +1,10 @@
 # Aki Player
 
-[Русский](README.ru.md) · [Watch the 16s demo](https://github.com/myst1c77/aki-player/releases/download/v1.0.0/Aki-Player-demo-en.mp4) · [Download for Fedora](https://github.com/myst1c77/aki-player/releases/latest) · [Build on Linux](docs/build.md) · [NVIDIA setup](docs/nvidia.md)
+[Русский](README.ru.md) · [Watch the demo](https://github.com/myst1c77/aki-player/releases/download/v1.1.0/Aki-Player-demo-en.mp4) · [Download for Fedora](https://github.com/myst1c77/aki-player/releases/latest) · [Build on Linux](docs/build.md) · [NVIDIA setup](docs/nvidia.md)
 
 A Linux video player for watching anime with real-time Anime4K upscaling and optional frame interpolation. Drop in a local episode, choose a profile, and press **Play**. The video file stays untouched.
+
+**[New in 1.1](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0)** · The timeline stays where you drop it. Press **Space** or click the video to see the new play and pause animations.
 
 ![Aki Player on Linux showing the open-file screen at sunset](docs/images/home-en.png)
 
@@ -19,7 +21,7 @@ Start with **60 fps · 1440p · Auto**. Press **F1** to see the source, **F2** f
 **Fedora 44 · x86-64** — Download the RPM from [Releases](https://github.com/myst1c77/aki-player/releases/latest). Open a terminal in the download directory and run
 
 ```sh
-sudo dnf install ./aki-player-1.0.0-1.fc44.x86_64.rpm
+sudo dnf install ./aki-player-1.1.0-1.fc44.x86_64.rpm
 aki-player
 ```
 

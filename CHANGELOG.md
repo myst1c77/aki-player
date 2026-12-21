@@ -1,11 +1,18 @@
 # Changelog
 
-## Unreleased
+## [1.1.0](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0) · 2026-12-21
 
-- The timeline holds the selected time during a seek. Repeated arrow presses build on the latest request.
-- A brief play or pause symbol appears in the center of the video after a manual toggle.
+### Playback controls
 
-При перемотке ползунок остаётся на выбранной отметке. Быстрые нажатия стрелок суммируются. При ручной паузе и продолжении просмотра в центре видео ненадолго появляется значок.
+- The timeline stays under the pointer while you drag. After you release it, the thumb and time display hold the selected position while the next frame loads.
+- Repeated arrow presses now add up, even if the previous seek is still in progress. Press **→** three times to skip 15 seconds.
+- Press **Space**, click the video or use the play button to see a brief play or pause symbol. Opening settings or seeking keeps the picture clear.
+
+### Управление воспроизведением
+
+- При перетаскивании ползунок следует за мышью. Когда отпускаешь его, ползунок и счётчик времени остаются на выбранной отметке, пока загружается кадр.
+- Быстрые нажатия стрелок суммируются, даже если предыдущая перемотка ещё не закончилась. Три нажатия **→** перемотают видео на 15 секунд вперёд.
+- При нажатии **Пробела**, щелчке по видео или кнопке на панели в центре ненадолго появляется значок паузы или воспроизведения. Перемотка и открытие настроек проходят без анимации.
 
 ## 1.0.0
 
