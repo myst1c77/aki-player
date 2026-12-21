@@ -21,8 +21,9 @@ The RPM on the [release page](https://github.com/myst1c77/aki-player/releases/la
 ```sh
 sudo apt update
 sudo apt install git g++ cmake ninja-build pkg-config python3 ffmpeg libmpv-dev \
-  qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools libqt6svg6 \
+  qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools qt6-svg-plugins \
   qt6-wayland libxcb-cursor0 qml6-module-qtquick qml6-module-qtquick-controls \
+  qml6-module-qtcore qml6-module-qt-labs-folderlistmodel qml6-module-qtquick-shapes \
   qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-templates \
   qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtqml-models
 ```

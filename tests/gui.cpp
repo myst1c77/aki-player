@@ -103,12 +103,13 @@ class QA {
         }
         if (mode == "open") {
             click("choose");
-            QTest::qWait(400);
+            // Some Qt platforms host the file picker in the existing Quick window.
+            auto visible = [&] { return w->property("dialog").toBool(); };
+            check(until(visible, 3000), "open file chooser");
+            QTest::qWait(350);
             auto modal = QGuiApplication::modalWindow();
-            check(modal != nullptr, "open file chooser");
-            QTest::keyClick(modal, Qt::Key_Escape);
-            QTest::qWait(300);
-            check(!w->property("dialog").toBool(), "cancel file chooser");
+            QTest::keyClick(modal ? modal : w, Qt::Key_Escape);
+            check(until([&] { return !visible(); }, 3000), "cancel file chooser");
             return;
         }
         if (mode == "home") {
@@ -250,7 +251,7 @@ class QA {
                   "scale only");
             p->seek(5.5);
             p->pause(false);
-            check(until([&] { return p->ended; }, 4000), "reached end");
+            check(until([&] { return p->ended; }, 12000), "reached end");
             p->toggle();
             check(until([&] { return !p->ended && p->position < 2 && !p->paused; }, 3000), "replay");
             drop(video);

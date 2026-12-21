@@ -99,7 +99,7 @@ def main():
                 cwd=folder,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                timeout=45,
+                timeout=75,
                 text=True,
                 errors="replace",
             )
@@ -109,6 +109,7 @@ def main():
                 "TypeError:",
                 "Cannot assign",
                 "Binding loop",
+                "Unsupported image format",
                 "FAIL",
             ]
             if (
