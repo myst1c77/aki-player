@@ -107,7 +107,12 @@ class Player : public QObject {
     void collect();
     void begin(bool keep, bool pausedAfter);
     void set(const char *name, const QVariant &value);
-    void command(const QStringList &args);
+    bool command(const QStringList &args, uint64_t request = 0);
+    uint64_t seekID = uint64_t{1} << 32;
+    bool seekAccepted = false;
+    double reportedTime = 0;
+    QTimer seekTimeout;
+    void syncPosition();
     void changed(mpv_event_property *p);
     void events();
     void error(const QString &s);

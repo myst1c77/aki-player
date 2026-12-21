@@ -24,6 +24,13 @@ Item {
         const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), t = s % 60;
         return (h ? h + ":" : "") + (m < 10 ? "0" : "") + m + ":" + (t < 10 ? "0" : "") + t;
     }
+    function togglePlayback() {
+        if (locked || !player.active || !player.ready)
+            return;
+        pulse.flash(player.paused || player.ended);
+        player.toggle();
+        wake();
+    }
     function wake() {
         awake = true;
         fade.restart();
@@ -68,6 +75,7 @@ Item {
         if (visible)
             wake();
         else {
+            pulse.clear();
             fade.stop();
             single.stop();
             panel = "";
@@ -78,6 +86,9 @@ Item {
             fade.stop();
         else if (visible)
             wake();
+    }
+    PlaybackPulse {
+        id: pulse
     }
     HoverHandler {
         id: pointer
@@ -95,7 +106,7 @@ Item {
     Timer {
         id: single
         interval: 225
-        onTriggered: player.toggle()
+        onTriggered: watch.togglePlayback()
     }
     MouseArea {
         anchors.fill: parent
@@ -233,12 +244,25 @@ Item {
             enabled: player.ready && player.length > 0
             from: 0
             to: Math.max(.001, player.length)
-            value: player.position
             leftPadding: 0
             rightPadding: 0
             live: false
-            onPressedChanged: if (!pressed && enabled)
-                player.seek(value)
+            // Keep the thumb under the pointer until the chosen time is published.
+            property bool dragging: false
+            Binding on value {
+                when: !timeline.dragging
+                value: player.position
+                restoreMode: Binding.RestoreNone
+            }
+            onPressedChanged: {
+                if (pressed) {
+                    dragging = true;
+                } else if (dragging) {
+                    if (enabled)
+                        player.seek(value);
+                    dragging = false;
+                }
+            }
             onMoved: watch.wake()
             background: Rectangle {
                 x: timeline.leftPadding
@@ -301,7 +325,7 @@ Item {
                 glyph: player.ended ? "refresh-cw" : player.paused ? "play" : "pause"
                 tip: qsTr("Play or pause  ·  Space")
                 symbolSize: 25
-                onClicked: player.toggle()
+                onClicked: watch.togglePlayback()
             }
             Btn {
                 glyph: "undo-2"
@@ -428,7 +452,7 @@ Item {
         glyph: "rotate-ccw"
         width: 210
         height: 52
-        onClicked: player.toggle()
+        onClicked: watch.togglePlayback()
     }
     Rectangle {
         id: menu

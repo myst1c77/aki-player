@@ -131,6 +131,7 @@ def main():
         run("resume", "ru", 120, 2160)
         run("manual", "ru")
         run("bench", "en", 48)
+        run("scrub")
         run("idle")
         run("controls", "en", 60, 1440)
         run("multi", "ru", 60, 1440)

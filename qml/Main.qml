@@ -484,7 +484,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         enabled: win.canControl
-        onActivated: player.toggle()
+        onActivated: watch.togglePlayback()
     }
     Shortcut {
         sequence: "F"

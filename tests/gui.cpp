@@ -183,6 +183,71 @@ class QA {
         qInfo() << "effective" << p->method << p->applied;
         QTest::qWait(780);
         shot("playing");
+        if (mode == "scrub") {
+            auto bar = item("seek");
+            auto pulse = item("playbackPulse");
+            auto point = [&](double x) {
+                return bar->mapToScene({x * bar->width(), bar->height() / 2}).toPoint();
+            };
+            auto thumb = [&] { return bar->property("visualPosition").toDouble() * p->length; };
+            auto near = [](double a, double b) { return std::abs(a - b) < .14; };
+            auto settled = [&](double target) {
+                double actual = 0;
+                int busy = 1;
+                return mpv_get_property(p->handle, "seeking", MPV_FORMAT_FLAG, &busy) >= 0 && !busy &&
+                       mpv_get_property(p->handle, "time-pos", MPV_FORMAT_DOUBLE, &actual) >= 0 &&
+                       near(actual, target) && near(thumb(), actual) && near(p->position, actual);
+            };
+            check(!pulse->isVisible(), "no pulse on file load");
+            QTest::mouseMove(w, point(.22));
+            QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, point(.22), 1);
+            QTest::mouseMove(w, point(.64));
+            QTest::qWait(50);
+            const double dragged = thumb();
+            check(near(dragged, .64 * p->length), "drag previews the chosen time");
+            QTest::qWait(220);
+            check(near(thumb(), dragged), "playback cannot move the held thumb");
+            QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, point(.64), 1);
+            check(near(p->position, dragged) && near(thumb(), dragged), "release commits immediately");
+            const auto deadline = p->position + .08;
+            bool bounced = false;
+            QObject observer;
+            QObject::connect(p, &Player::progress, &observer, [&] {
+                if (p->position < dragged - .14 || thumb() < dragged - .14)
+                    bounced = true;
+            });
+            check(until([&] { return p->position > deadline; }, 6500), "playback resumes after seeking");
+            QObject::disconnect(p, nullptr, &observer, nullptr);
+            check(!bounced && !pulse->isVisible(), "no return to old time or pause animation");
+            key(Qt::Key_Space);
+            check(p->paused && pulse->isVisible() && !pulse->property("playing").toBool(), "pause pulse");
+            shot("pause-pulse");
+            check(until([&] { return !pulse->isVisible(); }, 1200), "pause pulse fades");
+            QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, point(.23), 1);
+            const double clicked = thumb();
+            check(near(clicked, .23 * p->length) && near(p->position, clicked), "click updates while paused");
+            check(until([&] { return settled(clicked); }, 6500), "paused frame matches the thumb");
+            const double last = p->length * .43;
+            p->seek(p->length * .71);
+            p->seek(p->length * .16);
+            p->seek(last);
+            check(near(p->position, last) && near(thumb(), last), "last rapid seek wins immediately");
+            check(until([&] { return settled(last); }, 6500), "last seek reaches the decoder");
+            click("playPause");
+            check(!p->paused && pulse->isVisible() && pulse->property("playing").toBool(), "play pulse");
+            shot("play-pulse");
+            check(until([&] { return !pulse->isVisible(); }, 1200), "play pulse fades");
+            QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, {w->width() / 2, w->height() / 2});
+            check(until([&] { return p->paused && pulse->isVisible(); }, 1300), "video click pulse");
+            check(until([&] { return !pulse->isVisible(); }, 1200), "pulse clears");
+            key(Qt::Key_Space);
+            check(until([&] { return !p->paused && !pulse->isVisible(); }, 1400), "space resumes");
+            key(Qt::Key_S);
+            check(p->paused && !pulse->isVisible(), "opening settings stays quiet");
+            key(Qt::Key_Escape);
+            check(!p->paused && !pulse->isVisible(), "leaving settings stays quiet");
+            return;
+        }
         if (mode == "idle") {
             auto watch = item("watch");
             const auto controls = [&] { return watch->property("controls").toBool(); };

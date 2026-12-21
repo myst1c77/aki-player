@@ -114,6 +114,8 @@ Player::Player(const QString &dir, QObject *parent)
     }
     connect(&statTimer, &QTimer::timeout, this, &Player::collect);
     statTimer.setInterval(1000);
+    seekTimeout.setSingleShot(true);
+    connect(&seekTimeout, &QTimer::timeout, this, &Player::syncPosition);
 }
 Player::~Player() {
     flush();
@@ -331,7 +333,7 @@ void Player::set(const char *key, const QVariant &val) {
         mpv_set_property_async(handle, 0, key, MPV_FORMAT_STRING, &c);
     }
 }
-void Player::command(const QStringList &args) {
+bool Player::command(const QStringList &args, uint64_t request) {
     QList<QByteArray> encoded;
     for (const auto &arg : args)
         encoded.push_back(arg.toUtf8());
@@ -339,7 +341,7 @@ void Player::command(const QStringList &args) {
     for (const auto &a : encoded)
         ptrs.push_back(a.constData());
     ptrs.push_back(nullptr);
-    mpv_command_async(handle, 0, ptrs.data());
+    return mpv_command_async(handle, request, ptrs.data()) >= 0;
 }
 void Player::pause(bool p) {
     if (active)
@@ -355,12 +357,27 @@ void Player::toggle() {
         pause(!paused);
 }
 void Player::seek(double at) {
-    if (!active || !ready || length <= 0)
+    if (!active || !ready || length <= 0 || !std::isfinite(at))
         return;
     at = std::clamp(at, 0., std::max(0., length - .04));
-    command({"seek", QString::number(at, 'f', 4), "absolute+exact"});
+    if (!command({"seek", QString::number(at, 'f', 4), "absolute+exact"}, seekID + 1)) {
+        syncPosition();
+        return;
+    }
+    ++seekID;
+    seekAccepted = false;
+    // The next time-pos notification may still belong to the previous frame.
+    // Publish the requested time now, including for consecutive relative skips.
+    position = at;
+    seekTimeout.start(3000);
+    emit progress();
     if (ended)
         pause(false);
+}
+void Player::syncPosition() {
+    seekTimeout.stop();
+    position = reportedTime;
+    emit progress();
 }
 void Player::changeVolume(double n) {
     n = qBound(0., n, 100.);
@@ -390,6 +407,8 @@ void Player::subtitle(QUrl file) {
     command({"sub-add", path, "select"});
 }
 void Player::stop() {
+    seekTimeout.stop();
+    reportedTime = 0;
     ++serial;
     loadID = 0;
     waiting = false;
@@ -486,6 +505,8 @@ static int load_with_options(mpv_handle *mpv, uint64_t id, const QString &path,
     return mpv_command_node_async(mpv, id, &cmd);
 }
 void Player::begin(bool keep, bool stayPaused) {
+    seekTimeout.stop();
+    reportedTime = position;
     ++serial;
     auto id = serial;
     if (keep && ready) {
@@ -641,8 +662,15 @@ void Player::changed(mpv_event_property *p) {
     } else if (!active)
         return;
     else if (key == "time-pos") {
-        position = val.toDouble();
-        emit progress();
+        bool ok = false;
+        const double time = val.toDouble(&ok);
+        if (!ok || !std::isfinite(time))
+            return;
+        reportedTime = time;
+        // A command reply confirms dispatch, not which frame is on screen.
+        // Allow for rounding to a nearby frame. The timeout covers unseekable media.
+        if (!seekTimeout.isActive() || (seekAccepted && std::abs(time - position) < .125))
+            syncPosition();
     } else if (key == "duration") {
         if (val.toDouble() > 0)
             length = val.toDouble();
@@ -685,6 +713,12 @@ void Player::events() {
             break;
         switch (ev->event_id) {
         case MPV_EVENT_COMMAND_REPLY:
+            if (seekTimeout.isActive() && ev->reply_userdata == seekID) {
+                if (ev->error < 0)
+                    syncPosition();
+                else
+                    seekAccepted = true;
+            }
             if (ev->error < 0 && ev->reply_userdata == loadID && loadID)
                 error(tr("Could not open this file. Check its permissions."));
             break;

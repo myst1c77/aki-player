@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The timeline holds the selected time during a seek. Repeated arrow presses build on the latest request.
+- A brief play or pause symbol appears in the center of the video after a manual toggle.
+
+При перемотке ползунок остаётся на выбранной отметке. Быстрые нажатия стрелок суммируются. При ручной паузе и продолжении просмотра в центре видео ненадолго появляется значок.
+
 ## 1.0.0
 
 First public Linux release.
