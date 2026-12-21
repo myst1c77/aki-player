@@ -103,13 +103,18 @@ class QA {
         }
         if (mode == "open") {
             click("choose");
-            // Some Qt platforms host the file picker in the existing Quick window.
-            auto visible = [&] { return w->property("dialog").toBool(); };
-            check(until(visible, 3000), "open file chooser");
+            auto picker = w->findChild<QObject *>("videoPicker");
+            check(picker != nullptr, "locate video picker");
+            auto visible = [&] { return picker->property("visible").toBool(); };
+            check(until(visible, 3000) && w->property("dialog").toBool(), "open file chooser");
             QTest::qWait(350);
-            auto modal = QGuiApplication::modalWindow();
-            QTest::keyClick(modal ? modal : w, Qt::Key_Escape);
-            check(until([&] { return !visible(); }, 3000), "cancel file chooser");
+            // An embedded Qt Quick dialog has no separate window to receive test keys.
+            if (auto modal = QGuiApplication::modalWindow())
+                QTest::keyClick(modal, Qt::Key_Escape);
+            else
+                check(QMetaObject::invokeMethod(picker, "reject"), "reject embedded file chooser");
+            check(until([&] { return !visible() && !w->property("dialog").toBool(); }, 3000),
+                  "cancel file chooser");
             return;
         }
         if (mode == "home") {

@@ -143,6 +143,7 @@ ApplicationWindow {
     }
     FileDialog {
         id: openDialog
+        objectName: "videoPicker"
         title: qsTr("Open video")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Videos (*.mkv *.mp4 *.avi *.webm *.mov *.m4v *.ts *.m2ts *.mpg *.mpeg *.flv *.ogv *.wmv *.vob *.mxf *.MKV *.MP4 *.AVI *.MOV *.WEBM)"), qsTr("All files (*)")]

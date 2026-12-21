@@ -84,6 +84,8 @@ def main():
             XDG_CONFIG_HOME=str(folder / "config"),
         )
 
+        failures = []
+
         def run(case, lang="en", fps=60, scale=0):
             print(f"Testing {case} ({lang}, {fps} fps, {scale}p)", flush=True)
             result = subprocess.run(
@@ -117,11 +119,11 @@ def main():
                 or "PASS" not in log
                 or any(err in log for err in errors)
             ):
-                raise RuntimeError(
-                    f"{case} failed with status {result.returncode}\n{log}"
-                )
-            if case == "bench" and 'effective "blend"' not in log:
-                raise RuntimeError(log)
+                print(f"{case} failed with status {result.returncode}\n{log}", flush=True)
+                failures.append(case)
+            elif case == "bench" and 'effective "blend"' not in log:
+                print(log, flush=True)
+                failures.append(case)
 
         run("invalid")
         run("open")
@@ -132,6 +134,8 @@ def main():
         run("idle")
         run("controls", "en", 60, 1440)
         run("multi", "ru", 60, 1440)
+        if failures:
+            raise RuntimeError("Failed scenarios: " + ", ".join(failures))
         print("All checks passed.")
 
 
