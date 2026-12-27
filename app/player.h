@@ -26,11 +26,14 @@ class Player : public QObject {
     Q_PROPERTY(bool ended MEMBER ended NOTIFY stateChanged)
     Q_PROPERTY(double volume MEMBER volume NOTIFY stateChanged)
     Q_PROPERTY(QString method MEMBER method NOTIFY stateChanged)
+    Q_PROPERTY(bool software MEMBER software CONSTANT)
+    Q_PROPERTY(QString language READ language NOTIFY languageChanged)
     Q_PROPERTY(bool hasFlow READ hasFlow CONSTANT)
     Q_PROPERTY(bool hasRife READ hasRife CONSTANT)
     Q_PROPERTY(QUrl downloads READ downloads CONSTANT)
   public:
-    explicit Player(const QString &root, QObject *parent = nullptr);
+    explicit Player(const QString &root, bool software = false, QObject *parent = nullptr);
+    const bool software;
     ~Player() override;
     mpv_handle *handle = nullptr;
     QString root;
@@ -45,6 +48,8 @@ class Player : public QObject {
     static QVariantMap clean(const QVariantMap &options);
     QVariantMap defaults() const;
     QUrl downloads() const;
+    QString language() const;
+    Q_INVOKABLE void toggleLanguage();
     Q_INVOKABLE void persist(QVariantMap options);
     Q_INVOKABLE void open(QUrl url);
     Q_INVOKABLE void discard();
@@ -53,6 +58,7 @@ class Player : public QObject {
     Q_INVOKABLE void pause(bool p);
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void seek(double at);
+    Q_INVOKABLE void frameStep(int direction);
     Q_INVOKABLE void changeVolume(double level);
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void track(QString kind, int id);
@@ -70,6 +76,7 @@ class Player : public QObject {
     bool forcePrompt = false;
   signals:
     void preferencesChanged();
+    void languageChanged();
     void stateChanged();
     void mediaChanged();
     void progress();
@@ -77,6 +84,7 @@ class Player : public QObject {
     void paintNeeded();
     void tracksChanged();
     void selected();
+    void newVideo();
     void notice(const QString &text);
     void oops(const QString &text);
     void firstFrame();

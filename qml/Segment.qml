@@ -29,7 +29,7 @@ Rectangle {
                 rest: chosen ? "#49302f" : "transparent"
                 hoveredBg: chosen ? "#553834" : "#2a2a34"
                 ink: chosen ? "#ff997e" : "#c3c1cd"
-                font.pixelSize: 14
+                font.pixelSize: width < 82 ? 13 : 14
                 font.weight: chosen ? Font.Bold : Font.Medium
                 Accessible.checkable: true
                 Accessible.checked: chosen

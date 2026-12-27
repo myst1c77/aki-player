@@ -1,0 +1,37 @@
+Aki Player 1.2.0 for Windows 10 and 11 x64
+
+Install the app or extract the entire ZIP and run AkiPlayer.exe. Drop a local
+video into Aki or press Ctrl+O. Setup adds Aki to Open with. It leaves the
+current default app unchanged. Use RU or EN on the home screen to switch
+languages. Playback and export work offline.
+
+Save a new copy
+Open a video and choose Export or press Ctrl+E during playback. Start with
+Film, 1080p and the original frame rate for live action. Try Anime4K for
+animation. Select audio, then use Change to pick a file name and folder.
+Aki suggests Videos / Aki Player and remembers your last destination.
+Save, wait for verification, then play the result or show it in Explorer.
+Ctrl+J opens your recent exports. Clearing the list keeps all files on disk.
+
+Trim
+Choose Clip or press C. Use [ and ] to mark the start and end. Comma and period
+step through frames. Click either time to enter a value such as 01:12.500.
+Preview the range, then choose Save clip. The end mark is exclusive.
+
+Formats
+MP4 uses H.264 and AAC for playback and sharing.
+MOV uses ProRes 422 and PCM for editing. Allow plenty of disk space.
+MP4 and MOV keep your selected soundtrack or no audio.
+MKV is for whole videos with compatible embedded audio and subtitle tracks.
+External subtitles stay separate. HDR inputs are converted to SDR for export.
+
+Performance
+Auto tests NVIDIA, Intel and AMD encoders before falling back to CPU encoding.
+ProRes uses the CPU. If playback stutters, choose the source frame rate and
+disable upscaling. For driver problems try Aki Player (CPU) in the Start menu
+or run AkiPlayer.exe --software. Without Vulkan the anime filter uses Lanczos
+and sharpening. Frame blending can create double edges during fast motion.
+Upscaling cannot recover details lost in the source.
+
+Keep Aki running until the export completes. Your source stays unchanged.
+Source code and releases are at https://github.com/myst1c77/aki-player

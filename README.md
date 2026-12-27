@@ -1,12 +1,32 @@
 # Aki Player
 
-[Русский](README.ru.md) · [Watch the demo](https://github.com/myst1c77/aki-player/releases/download/v1.1.0/Aki-Player-demo-en.mp4) · [Download for Fedora](https://github.com/myst1c77/aki-player/releases/latest) · [Build on Linux](docs/build.md) · [NVIDIA setup](docs/nvidia.md)
+[Русский](README.ru.md) · [All downloads](https://github.com/myst1c77/aki-player/releases/tag/v1.2.0) · [Build for Windows](docs/windows.md) · [Build on Linux](docs/build.md)
 
-A Linux video player for watching anime with real-time Anime4K upscaling and optional frame interpolation. Drop in a local episode, choose a profile, and press **Play**. The video file stays untouched.
+Watch local movies, cut scenes and save enhanced copies on Windows and Linux. Aki works offline and leaves your original files intact.
 
-**[New in 1.1](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0)** · The timeline stays where you drop it. Press **Space** or click the video to see the new play and pause animations.
+**[Download for Windows x64](https://github.com/myst1c77/aki-player/releases/download/v1.2.0/Aki-Player-1.2.0-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/myst1c77/aki-player/releases/download/v1.2.0/Aki-Player-1.2.0-Windows-x64-Portable.zip) · [Quick start](packaging/windows/guide.en.txt)
 
-![Aki Player on Linux showing the open-file screen at sunset](docs/images/home-en.png)
+For Windows 10 version 1809 or later and Windows 11 on x64. Setup adds Aki to the Start menu and Open with. It keeps your current default player. Use **RU** or **EN** on the home screen to switch languages. For the portable edition, extract the whole folder and run `AkiPlayer.exe`. Setup and the player are unsigned. SHA-256 checksums are included with the release.
+
+![Aki Player](docs/images/home-en.png)
+
+### Cut a scene
+
+1. Drop a movie into Aki and choose **Clip** or press **C** during playback.
+2. Set the start and end with **[** and **]**. Use comma and period to step through frames, or click a time to enter a value such as `01:12.500`.
+3. Preview the range, then select **Save clip**. Choose MP4 with AAC for sharing or MOV with ProRes 422 and PCM for editing. Allow more space for MOV.
+
+| Mark the range | Choose quality and destination |
+| --- | --- |
+| ![Clip controls in Aki for Windows](docs/images/clip-en.png) | ![Export options](docs/images/export-en.png) |
+
+### Save an enhanced copy
+
+Choose **Export** or press **Ctrl+E**. Try **Film** at the original frame rate for live action, or **Anime4K** for animation. Select resolution, soundtrack and destination. For a full movie, MKV keeps compatible embedded audio and subtitle tracks. External subtitles stay separate. HDR inputs are converted to SDR during export.
+
+**Ctrl+J** opens recent exports. Play a copy or reveal it in its folder. Upscaling and sharpening cannot recover detail lost in the original.
+
+H.264 export tries NVIDIA NVENC, Intel Quick Sync and AMD AMF before falling back to CPU encoding. ProRes uses the CPU. For basic video drivers, run **Aki Player (CPU)** in the Start menu or `AkiPlayer.exe --software`. In software mode upscaling is available on export. Anime4K export uses Vulkan when available and falls back to Lanczos with sharpening.
 
 ### Try it on a slow camera pan
 
@@ -16,14 +36,16 @@ Start with **60 fps · 1440p · Auto**. Press **F1** to see the source, **F2** f
 | --- | --- |
 | ![Playback options with the optional NVIDIA module enabled](docs/images/options-en.png) | ![Autumn Lake playing at 60 fps with 1440p processing](docs/images/playback.png) |
 
-### Install
+### Install on Linux
 
-**Fedora 44 · x86-64** — Download the RPM from [Releases](https://github.com/myst1c77/aki-player/releases/latest). Open a terminal in the download directory and run
+**Fedora 45 · x86-64** — Download the RPM from [Releases](https://github.com/myst1c77/aki-player/releases/latest). Open a terminal in the download directory and run
 
 ```sh
-sudo dnf install ./aki-player-1.1.0-1.fc44.x86_64.rpm
+sudo dnf install ./aki-player-1.2.0-1.fc45.x86_64.rpm
 aki-player
 ```
+
+For the earlier Fedora 44 RPM and the original playback demo see [release 1.1.0](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0).
 
 **Other Linux distributions** — Follow the [build guide](docs/build.md) for a local build and a user-only installation. The core needs Qt 6.6+, libmpv 0.38+, FFmpeg and a working OpenGL driver. The launcher leaves existing file associations alone.
 
@@ -34,8 +56,8 @@ aki-player
 | Frame rate | Source, 48, 60 or 120 fps. A higher source rate is preserved. |
 | Anime4K | Off, 1440p or 4K. The image is processed at the selected target and fitted to the window. |
 | Blend | The included FFmpeg backend blends adjacent frames. Fast motion can show double edges. |
-| RIFE | Optional RIFE v4.25 Lite motion estimation with TensorRT RTX and full-resolution CUDA warping. |
-| Fast | Optional NVIDIA Optical Flow with bidirectional motion estimation. |
+| RIFE (Linux) | Optional RIFE v4.25 Lite motion estimation with TensorRT RTX and full-resolution CUDA warping. |
+| Fast (Linux) | Optional NVIDIA Optical Flow with bidirectional motion estimation. |
 | Auto | Chooses a method based on installed modules and your playback target. |
 
 The **standard package** offers Auto and Blend. With [the optional NVIDIA module](docs/nvidia.md), Auto selects RIFE for 48/60 fps on typical 1080p sources, or Optical Flow for 120 fps and sources wider than 2400 pixels. If only Optical Flow is installed, Auto uses it for all three rates. The screenshot above includes both optional methods.
@@ -53,6 +75,8 @@ The **standard package** offers Auto and Blend. With [the optional NVIDIA module
 
 | Key | Action |
 | --- | --- |
+| C / [ / ] | Clip controls / mark start / mark end |
+| Ctrl+E / Ctrl+J | Export / saved videos |
 | Ctrl+O / Ctrl+Shift+O | Open file / always show profile |
 | Space / F / Esc | Play or pause / full screen / go back |
 | ← → / ↑ ↓ / M | Seek five seconds / adjust volume / mute |

@@ -1,4 +1,5 @@
 #include "player.h"
+#include "media.h"
 #include <QDropEvent>
 #include <algorithm>
 #include <cmath>
@@ -33,12 +34,8 @@ static double rateField(QString value) {
     auto den = parts.size() == 2 ? parts.at(1).toDouble() : 1.;
     return den > 0 ? parts.first().toDouble() / den : 0.;
 }
-static QString cfg() {
-    QDir d(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-    return d.filePath("aki-player/player.ini");
-}
-Player::Player(const QString &dir, QObject *parent)
-    : QObject(parent), root(dir), prefs(cfg(), QSettings::IniFormat),
+Player::Player(const QString &dir, bool cpu, QObject *parent)
+    : QObject(parent), software(cpu), root(dir), prefs(Media::config(), QSettings::IniFormat),
       backend(qEnvironmentVariable("AKI_ENGINE")) {
     handle = mpv_create();
     if (!handle)
@@ -57,7 +54,11 @@ Player::Player(const QString &dir, QObject *parent)
     opt("input-terminal", "no");
     opt("ytdl", "no");
     opt("vo", "libmpv");
+#ifdef Q_OS_WIN
+    opt("hwdec", software ? "no" : "d3d11va-copy");
+#else
     opt("hwdec", "no");
+#endif
     opt("volume", QString::number(volume));
     opt("volume-max", "100");
     opt("keep-open", "yes");
@@ -70,7 +71,11 @@ Player::Player(const QString &dir, QObject *parent)
     opt("alang", ru ? "ru,rus,ja,jpn,en,eng" : "ja,jpn,en,eng");
     opt("sub-auto", "exact");
     opt("audio-file-auto", "no");
+#ifdef Q_OS_WIN
+    opt("sub-font", "Segoe UI");
+#else
     opt("sub-font", "Inter");
+#endif
     opt("sub-font-size", "42");
     opt("sub-border-size", "2");
     opt("sub-shadow-offset", "1");
@@ -152,6 +157,11 @@ QVariantMap Player::clean(const QVariantMap &o) {
 }
 QVariantMap Player::defaults() const {
     auto m = clean(QJsonDocument::fromJson(prefs.value("profile").toByteArray()).toVariant().toMap());
+    if (software) {
+        m["scale"] = 0;
+        if (!prefs.contains("profile"))
+            m["fps"] = 0;
+    }
     m.insert("saved", prefs.contains("profile"));
     return m;
 }
@@ -166,6 +176,22 @@ void Player::clearDefaults() {
     prefs.remove("profile");
     prefs.sync();
     emit preferencesChanged();
+}
+QString Player::language() const {
+    return QLocale().language() == QLocale::Russian ? "ru" : "en";
+}
+void Player::toggleLanguage() {
+    if (active || probing)
+        return;
+    const bool ru = language() != "ru";
+    QLocale::setDefault(QLocale(ru ? QLocale::Russian : QLocale::English));
+    prefs.setValue("language", language());
+    prefs.sync();
+    set("slang", ru ? "ru,rus,en,eng" : "en,eng,ru,rus");
+    set("alang", ru ? "ru,rus,ja,jpn,en,eng" : "ja,jpn,en,eng");
+    emit languageChanged();
+    if (prefs.status() != QSettings::NoError)
+        emit notice(tr("Could not save your settings."));
 }
 QUrl Player::downloads() const {
     auto path = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
@@ -225,22 +251,32 @@ void Player::open(QUrl url) {
         if (p->state() != QProcess::NotRunning)
             p->kill();
     });
-    p->start("ffprobe", {"-v", "error", "-protocol_whitelist", "file", "-probesize", "15000000",
+    Media::prepare(p);
+    p->start(Media::tool("ffprobe"), {"-v", "error", "-protocol_whitelist", "file", "-probesize", "15000000",
                          "-analyzeduration", "9000000", "-show_entries",
                          "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,"
-                         "duration,sample_aspect_ratio,display_aspect_ratio:stream_disposition=attached_"
-                         "pic:stream_side_data=rotation:format=duration",
+                         "duration,sample_aspect_ratio,display_aspect_ratio,color_transfer,color_space,"
+                         "color_primaries:stream_disposition=attached_pic,default:stream_tags=language,title:"
+                         "stream_side_data=rotation:format=duration",
                          "-of", "json", "-i", path});
 }
 void Player::probed(const QString &path, const QByteArray &data, int ticket) {
     auto obj = QJsonDocument::fromJson(data).object();
     QJsonObject stream;
+    QVariantList audio;
     for (const auto &s : obj["streams"].toArray()) {
         auto entry = s.toObject();
-        if (entry["codec_type"].toString() == "video" && entry["width"].toInt() > 0 &&
+        if (entry["codec_type"].toString() == "audio") {
+            const auto tags = entry["tags"].toObject();
+            audio.append(QVariantMap{{"index", entry["index"].toInt()},
+                                     {"name", tags["title"].toString().simplified().left(160)},
+                                     {"lang", tags["language"].toString()},
+                                     {"codec", entry["codec_name"].toString().toUpper()},
+                                     {"preferred", entry["disposition"].toObject()["default"].toInt() != 0}});
+        }
+        if (stream.isEmpty() && entry["codec_type"].toString() == "video" && entry["width"].toInt() > 0 &&
             entry["height"].toInt() > 0 && !entry["disposition"].toObject()["attached_pic"].toInt()) {
             stream = entry;
-            break;
         }
     }
     probing = false;
@@ -249,7 +285,12 @@ void Player::probed(const QString &path, const QByteArray &data, int ticket) {
         emit oops(tr("No playable video track found. Try another file."));
         return;
     }
-    const double duration = obj["format"].toObject()["duration"].toString().toDouble();
+    double duration = obj["format"].toObject()["duration"].toString().toDouble();
+    if (!(duration > 0))
+        duration = stream["duration"].toString().toDouble();
+    if (!std::isfinite(duration) || duration < 0)
+        duration = 0;
+    const auto transfer = stream["color_transfer"].toString();
     double fps = rateField(stream["avg_frame_rate"].toString());
     const double nominal = rateField(stream["r_frame_rate"].toString());
     if (fps <= 0 || fps > 500)
@@ -270,8 +311,13 @@ void Player::probed(const QString &path, const QByteArray &data, int ticket) {
     selection = {{"path", path},         {"name", QFileInfo(path).fileName()},
                  {"width", w},           {"height", h},
                  {"ratio", ar},          {"fps", fps},
-                 {"duration", duration}, {"codec", stream["codec_name"].toString().toUpper()},
-                 {"thumb", ""}};
+                 {"duration", duration}, {"videoDuration", stream["duration"].toString().toDouble()},
+                 {"codec", stream["codec_name"].toString().toUpper()},
+                 {"thumb", ""},          {"audio", audio},
+                 {"videoIndex", stream["index"].toInt()},
+                 {"hdr", transfer == "smpte2084" || transfer == "arib-std-b67"},
+                 {"transfer", transfer}, {"colorSpace", stream["color_space"].toString()},
+                 {"primaries", stream["color_primaries"].toString()}};
     emit mediaChanged();
     emit selected();
     if (!selection.isEmpty())
@@ -294,7 +340,12 @@ void Player::snapshot(const QString &path, double duration, int ticket) {
         if (p->state() != QProcess::NotRunning)
             p->kill();
     });
-    p->start("ffmpeg", {"-loglevel",
+    Media::prepare(p);
+    connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            p->deleteLater();
+    });
+    p->start(Media::tool("ffmpeg"), {"-loglevel",
                         "error",
                         "-nostdin",
                         "-ss",
@@ -374,6 +425,13 @@ void Player::seek(double at) {
     if (ended)
         pause(false);
 }
+void Player::frameStep(int direction) {
+    if (!active || !ready || !direction)
+        return;
+    pause(true);
+    seekTimeout.stop();
+    command({direction > 0 ? "frame-step" : "frame-back-step"});
+}
 void Player::syncPosition() {
     seekTimeout.stop();
     position = reportedTime;
@@ -441,7 +499,7 @@ void Player::reportRenderer(bool ok) {
     rendererOk = true;
     if (waiting) {
         waiting = false;
-        begin(false, false);
+        begin(false, !resumeAfterLoad);
     }
 }
 void Player::start(QVariantMap o, bool again, bool stayPaused) {
@@ -454,6 +512,7 @@ void Player::start(QVariantMap o, bool again, bool stayPaused) {
         discard();
         position = 0;
         length = video["duration"].toDouble();
+        emit newVideo();
         externalSubs.clear();
         subToRestore.clear();
         savedTrack.clear();
@@ -545,7 +604,7 @@ void Player::begin(bool keep, bool stayPaused) {
         method = "rife";
     // Do not downsample a 4K source to an intermediate 1440p texture.
     const int width = video["width"].toInt(), height = video["height"].toInt();
-    if (scale && (height >= scale || width >= scale * 16 / 9))
+    if (software || (scale && (height >= scale || width >= scale * 16 / 9)))
         scale = 0;
     const auto rate = std::max(double(fps), source);
     const char *variant = rate > 60
@@ -576,6 +635,7 @@ void Player::begin(bool keep, bool stayPaused) {
     emit mediaChanged();
     emit stateChanged();
     if (!rendererOk) {
+        resumeAfterLoad = !stayPaused;
         waiting = true;
         return;
     }
@@ -734,8 +794,15 @@ void Player::events() {
                 // Re-apply per-file selections after its automatic language choice.
                 if (!savedTrack.isEmpty())
                     set("aid", savedTrack);
-                for (const auto &sub : externalSubs)
-                    command({"sub-add", sub, sub == subToRestore ? "select" : "auto"});
+                for (const auto &sub : externalSubs) {
+                    const bool select = !subToRestore.isEmpty() &&
+                        (QFileInfo(sub) == QFileInfo(QDir::fromNativeSeparators(subToRestore)) ||
+                         (externalSubs.size() == 1 && QFileInfo(sub).fileName() ==
+                                                         QFileInfo(subToRestore).fileName()));
+                    if (qEnvironmentVariableIsSet("AKI_TRACE"))
+                        qInfo() << "restore sub" << sub << subToRestore << select;
+                    command({"sub-add", sub, select ? "select" : "auto"});
+                }
                 if (!savedSub.isEmpty() && subToRestore.isEmpty())
                     set("sid", savedSub);
                 emit loaded();

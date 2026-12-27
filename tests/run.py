@@ -68,7 +68,7 @@ def main():
         bad = folder / "broken.mkv"
         bad.write_bytes(b"invalid matroska file")
         env = os.environ.copy()
-        env.setdefault("QT_QPA_PLATFORM", "offscreen")
+        env.setdefault("QT_QPA_PLATFORM", "windows" if os.name == "nt" else "offscreen")
         env.update(
             QT_QUICK_BACKEND="rhi",
             QT_FORCE_STDERR_LOGGING="1",
@@ -78,6 +78,8 @@ def main():
             AKI_NULL_AUDIO="1",
             AKI_SUBTITLE=str(sub),
             AKI_SHOTS="",
+            AKI_TEST_CONFIG=str(folder / "config"),
+            AKI_EXPORT_TEST_DIR=str(folder),
             AKI_MOTION_DIR=str(folder / "empty"),
             XDG_DATA_HOME=str(folder / "data"),
             XDG_CACHE_HOME=str(folder / "cache"),
@@ -135,6 +137,8 @@ def main():
         run("idle")
         run("controls", "en", 60, 1440)
         run("multi", "ru", 60, 1440)
+        run("clip", "ru", 0)
+        run("exportcancel", "en", 0)
         if failures:
             raise RuntimeError("Failed scenarios: " + ", ".join(failures))
         print("All checks passed.")

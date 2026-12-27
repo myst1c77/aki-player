@@ -22,7 +22,92 @@ ApplicationWindow {
     property bool showHelp: false
     property bool skipOnce: false
     property string toastText: ""
-    readonly property bool dialog: profile.display || openDialog.visible || subDialog.visible || showHelp
+    property bool fromProfile: false
+    property bool savedPlayback: false
+    property bool showJobChip: false
+    property bool exitWhenStopped: false
+    readonly property bool dialog: profile.display || openDialog.visible || subDialog.visible || showHelp || saveSheet.visible
+    readonly property bool keysAllowed: canControl && !watch.selectionBar.typing
+    onClosing: event => {
+        if (exporter.busy) {
+            event.accepted = false;
+            win.hold();
+            saveSheet.showJob(true);
+        }
+    }
+    function closeSave() {
+        const back = win.fromProfile && saveSheet.configuring;
+        if (saveSheet.status)
+            win.showJobChip = exporter.busy;
+        saveSheet.page = "";
+        saveSheet.quitting = false;
+        win.fromProfile = false;
+        if (back) {
+            profile.display = true;
+            profile.forceActiveFocus();
+        } else {
+            win.release();
+            watch.wake();
+        }
+    }
+    function showJob() {
+        win.hold();
+        win.fromProfile = false;
+        watch.panel = "";
+        saveSheet.showJob(false);
+    }
+    function showExports() {
+        if (win.dialog || win.busy)
+            return;
+        win.hold();
+        win.fromProfile = false;
+        saveSheet.showHistory();
+    }
+    function exportVideo(fromPicker, selection) {
+        if (win.busy || (!fromPicker && (!win.canControl || !player.active)))
+            return;
+        if (exporter.busy) {
+            if (fromPicker) {
+                profile.display = false;
+                player.discard();
+            }
+            showJob();
+            return;
+        }
+        win.fromProfile = fromPicker;
+        win.showJobChip = false;
+        win.hold();
+        watch.panel = "";
+        const source = Object.assign({}, fromPicker ? player.selection : player.video);
+        if (!fromPicker && player.length > 0)
+            source.duration = player.length;
+        const options = fromPicker ? {fps: profile.fps, scale: profile.upscale} : player.applied;
+        const audio = fromPicker ? null : player.tracks.find(t => t.type === "audio" && t.id === player.audioId);
+        if (fromPicker)
+            profile.display = false;
+        saveSheet.present(source, options, selection, watch.selectionBar.start, watch.selectionBar.until,
+                          audio && audio["ff-index"] !== undefined ? audio["ff-index"] : -1);
+    }
+    function playSaved(file) {
+        if (!player.localFile(file)) {
+            exporter.refresh();
+            win.toast(qsTr("The saved video is no longer available."));
+            return;
+        }
+        win.fromProfile = false;
+        win.savedPlayback = true;
+        win.showJobChip = false;
+        saveSheet.page = "";
+        player.open(file);
+    }
+    function toggleClip() {
+        if (!win.keysAllowed || player.length <= 0)
+            return;
+        watch.selectionBar.preview = false;
+        watch.selectionBar.editing = !watch.selectionBar.editing;
+        watch.panel = "";
+        watch.wake();
+    }
     readonly property bool canControl: player.active && player.ready && !dialog && !busy
     function hold() {
         if (player.active && !player.paused) {
@@ -98,13 +183,17 @@ ApplicationWindow {
         watch.wake();
     }
     function cancel() {
-        if (showHelp) {
+        if (saveSheet.visible) {
+            closeSave();
+        } else if (showHelp) {
             showHelp = false;
             release();
         } else if (profile.display)
             closeProfile();
         else if (watch.panel)
             watch.panel = "";
+        else if (watch.selectionBar.editing && player.active)
+            toggleClip();
         else if (player.probing) {
             player.discard();
             release();
@@ -146,7 +235,7 @@ ApplicationWindow {
         objectName: "videoPicker"
         title: qsTr("Open video")
         fileMode: FileDialog.OpenFile
-        nameFilters: [qsTr("Videos (*.mkv *.mp4 *.avi *.webm *.mov *.m4v *.ts *.m2ts *.mpg *.mpeg *.flv *.ogv *.wmv *.vob *.mxf *.MKV *.MP4 *.AVI *.MOV *.WEBM)"), qsTr("All files (*)")]
+        nameFilters: [qsTr("Videos (*.mkv *.mp4 *.avi *.webm *.mov *.m4v *.ts *.m2ts *.mpg *.mpeg *.flv *.ogv *.wmv *.vob *.mxf *.3gp *.3g2 *.mts *.m2v *.divx *.asf *.mpe *.rm *.rmvb *.f4v *.h264 *.h265 *.hevc *.av1 *.ivf *.mjpeg *.mpv *.y4m *.MKV *.MP4 *.AVI *.MOV *.WEBM)"), qsTr("All files (*)")]
         onAccepted: player.open(selectedFile)
         onRejected: {
             win.skipOnce = false;
@@ -166,6 +255,12 @@ ApplicationWindow {
     Connections {
         target: player
         function onSelected() {
+            if (win.savedPlayback) {
+                win.savedPlayback = false;
+                win.held = false;
+                player.start({fps: 0, scale: 0, engine: "auto"}, false, false);
+                return;
+            }
             let direct = player.defaults.skip && !win.skipOnce;
             win.skipOnce = false;
             if (direct) {
@@ -175,6 +270,7 @@ ApplicationWindow {
                 profile.present("open", player.defaults);
         }
         function onOops(msg) {
+            win.savedPlayback = false;
             win.toast(msg);
             win.skipOnce = false;
             win.release();
@@ -201,6 +297,7 @@ ApplicationWindow {
         objectName: "home"
         unobstructed: !win.dialog && !player.probing
         onKeysHelp: win.help()
+        onShowSaved: win.showExports()
         onChoose: win.pick(false)
         onPreferences: win.settings()
     }
@@ -213,6 +310,7 @@ ApplicationWindow {
         full: win.inFull
         onBack: win.goHome()
         onChange: win.pick(false)
+        onExportRequested: selection => win.exportVideo(false, selection)
         onPreferences: win.settings()
         onExpand: win.fullScreen()
         onSubtitles: {
@@ -271,6 +369,14 @@ ApplicationWindow {
         objectName: "profile"
         anchors.fill: parent
         onClosed: win.closeProfile()
+        onSaveVideo: win.exportVideo(true, false)
+        onMakeClip: {
+            profile.display = false;
+            win.held = false;
+            player.start({fps: 0, scale: 0, engine: "auto"}, false, true);
+            watch.selectionBar.editing = true;
+            watch.wake();
+        }
         onReset: {
             player.clearDefaults();
             present("prefs", player.defaults);
@@ -295,6 +401,49 @@ ApplicationWindow {
                 player.start(opts, live, keepPaused);
         }
     }
+    Connections {
+        target: exporter
+        function onFinished() {
+            if (win.exitWhenStopped) {
+                Qt.callLater(Qt.quit);
+                return;
+            }
+            if (!saveSheet.status) {
+                win.showJobChip = true;
+                if (exporter.phase === "done")
+                    win.toast(qsTr("Video saved. Open Saved videos to watch it."));
+            }
+        }
+    }
+    Btn {
+        objectName: "jobChip"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: player.active ? 75 : 83
+        visible: !win.dialog && !win.busy && (exporter.busy || win.showJobChip)
+        glyph: exporter.busy ? "download" : exporter.phase === "done" ? "check" : "activity"
+        text: exporter.busy ? qsTr("Export  ·  %1%").arg(Math.floor(exporter.progress * 100)) :
+              exporter.phase === "done" ? qsTr("Video saved") : qsTr("Export details")
+        font.pixelSize: 13
+        symbolSize: 16
+        implicitHeight: 36
+        rest: "#ed292934"
+        outlined: true
+        onClicked: win.showJob()
+    }
+    SaveSheet {
+        id: saveSheet
+        anchors.fill: parent
+        onCloseRequested: win.closeSave()
+        onStarted: {
+            if (win.fromProfile)
+                player.discard();
+            win.fromProfile = false;
+        }
+        onPlaySaved: file => win.playSaved(file)
+        onFeedback: message => win.toast(message)
+        onQuitAfterCancel: win.exitWhenStopped = true
+    }
     Rectangle {
         visible: win.showHelp
         anchors.fill: parent
@@ -313,7 +462,7 @@ ApplicationWindow {
             Column {
                 id: content
                 width: parent.width - 48
-                spacing: 9
+                spacing: win.height < 625 ? 3 : 8
                 anchors.centerIn: parent
                 Item {
                     height: 36
@@ -333,7 +482,7 @@ ApplicationWindow {
                     }
                 }
                 Repeater {
-                    model: [[qsTr("Open file"), "Ctrl + O"], [qsTr("Show options before playback"), "Ctrl + Shift + O"], [qsTr("Settings"), "S"], [qsTr("Play or pause"), qsTr("Space")], [qsTr("Seek 5 seconds"), "←   →"], [qsTr("Volume and mute"), "↑   ↓   M"], [qsTr("Full screen"), "F"], [qsTr("Audio and subtitles"), "A   V"], [qsTr("Playback stats"), "I"], [qsTr("Original and upscale only"), "F1   F2"], [qsTr("FPS only and both enhancements"), "F3   F4"], [qsTr("Cycle frame rate"), "F5"], [qsTr("Back"), "Esc"]]
+                    model: [[qsTr("Open file"), "Ctrl + O"], [qsTr("Show options before playback"), "Ctrl + Shift + O"], [qsTr("Settings"), "S"], [qsTr("Play or pause"), qsTr("Space")], [qsTr("Seek 5 seconds"), "←   →"], [qsTr("Volume and mute"), "↑   ↓   M"], [qsTr("Full screen"), "F"], [qsTr("Audio and subtitles"), "A   V"], [qsTr("Playback stats"), "I"], [qsTr("Original and upscale only"), "F1   F2"], [qsTr("FPS only and both enhancements"), "F3   F4"], [qsTr("Cycle frame rate"), "F5"], [qsTr("Select a clip"), "C    [    ]"], [qsTr("Previous / next frame"), ",    ."], [qsTr("Export video"), "Ctrl + E"], [qsTr("Saved videos"), "Ctrl + J"], [qsTr("Back"), "Esc"]]
                     delegate: Item {
                         required property var modelData
                         width: content.width
@@ -357,7 +506,7 @@ ApplicationWindow {
         id: dropZone
         objectName: "dropZone"
         anchors.fill: parent
-        enabled: !openDialog.visible && !subDialog.visible && !win.showHelp && !player.loading
+        enabled: !openDialog.visible && !subDialog.visible && !win.showHelp && !player.loading && !saveSheet.visible
         onEntered: drag => {
             if (!drag.hasUrls) {
                 drag.accepted = false;
@@ -443,6 +592,46 @@ ApplicationWindow {
         }
     }
     Shortcut {
+        sequence: "Ctrl+E"
+        enabled: win.keysAllowed || (profile.display && profile.mode === "open")
+        onActivated: win.exportVideo(profile.display, !profile.display && watch.selectionBar.editing && watch.selectionBar.marked)
+    }
+    Shortcut {
+        sequence: "Ctrl+J"
+        onActivated: win.showExports()
+    }
+    Shortcut {
+        sequence: "C"
+        enabled: win.keysAllowed
+        onActivated: win.toggleClip()
+    }
+    Shortcut {
+        sequence: "["
+        enabled: win.keysAllowed
+        onActivated: watch.selectionBar.setMark(true, player.position)
+    }
+    Shortcut {
+        sequence: "]"
+        enabled: win.keysAllowed
+        onActivated: watch.selectionBar.setMark(false, player.position)
+    }
+    Shortcut {
+        sequence: ","
+        enabled: win.keysAllowed
+        onActivated: {
+            player.frameStep(-1);
+            watch.wake();
+        }
+    }
+    Shortcut {
+        sequence: "."
+        enabled: win.keysAllowed
+        onActivated: {
+            player.frameStep(1);
+            watch.wake();
+        }
+    }
+    Shortcut {
         sequence: "Ctrl+O"
         onActivated: win.pick(false)
     }
@@ -460,7 +649,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Esc"
-        enabled: !openDialog.visible && !subDialog.visible
+        enabled: !openDialog.visible && !subDialog.visible && !saveSheet.picking && !watch.selectionBar.typing
         onActivated: win.cancel()
     }
     Shortcut {
@@ -483,52 +672,52 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.togglePlayback()
     }
     Shortcut {
         sequence: "F"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.fullScreen()
     }
     Shortcut {
         sequence: "F11"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.fullScreen()
     }
     Shortcut {
         sequence: "I"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.showStats = !watch.showStats
     }
     Shortcut {
         sequence: "A"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.togglePanel("audio")
     }
     Shortcut {
         sequence: "V"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.togglePanel("sub")
     }
     Shortcut {
         sequence: "M"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: player.toggleMute()
     }
     Shortcut {
         sequence: "Left"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.skip(-5)
     }
     Shortcut {
         sequence: "Right"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: watch.skip(5)
     }
     Shortcut {
         sequence: "Up"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: {
             player.changeVolume(player.volume + 5);
             watch.wake();
@@ -536,7 +725,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Down"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: {
             player.changeVolume(player.volume - 5);
             watch.wake();
@@ -544,27 +733,27 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F1"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.quick(1)
     }
     Shortcut {
         sequence: "F2"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.quick(2)
     }
     Shortcut {
         sequence: "F3"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.quick(3)
     }
     Shortcut {
         sequence: "F4"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.quick(4)
     }
     Shortcut {
         sequence: "F5"
-        enabled: win.canControl
+        enabled: win.keysAllowed
         onActivated: win.quick(5)
     }
 }

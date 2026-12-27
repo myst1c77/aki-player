@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Time.js" as Time
 
 Item {
     id: watch
@@ -9,7 +10,9 @@ Item {
     property bool locked: false
     property bool awake: true
     property string panel: ""
-    readonly property bool inUse: player.ended || locked || !!panel || timeline.pressed || level.pressed
+    property alias selectionBar: clipBar
+    signal exportRequested(bool selection)
+    readonly property bool inUse: clipBar.editing || player.ended || locked || !!panel || timeline.pressed || level.pressed
 
     readonly property bool controls: inUse || awake
     readonly property var pref: player.applied
@@ -192,6 +195,32 @@ Item {
             onClicked: watch.showStats = !watch.showStats
         }
         Btn {
+            objectName: "trim"
+            glyph: "scissors"
+            soft: true
+            chosen: clipBar.editing
+            tip: qsTr("Select a clip  ·  C")
+            text: watch.width >= 950 ? qsTr("Clip") : ""
+            font.pixelSize: 13
+            implicitHeight: 36
+            enabled: player.length > 0
+            onClicked: {
+                clipBar.editing = !clipBar.editing;
+                clipBar.preview = false;
+                watch.panel = "";
+            }
+        }
+        Btn {
+            objectName: "saveVideo"
+            glyph: "download"
+            soft: true
+            tip: qsTr("Export video  ·  Ctrl+E")
+            text: watch.width >= 850 ? qsTr("Export") : ""
+            font.pixelSize: 13
+            implicitHeight: 36
+            onClicked: watch.exportRequested(clipBar.editing && clipBar.marked)
+        }
+        Btn {
             objectName: "pickVideo"
             glyph: "folder-open"
             tip: qsTr("Open another video  ·  Ctrl+O")
@@ -235,6 +264,12 @@ Item {
                 duration: 160
             }
         }
+        ClipBar {
+            id: clipBar
+            width: parent.width
+            onSaveClip: watch.exportRequested(true)
+            onFeedback: message => watch.feedback(message)
+        }
         Slider {
             id: timeline
             objectName: "seek"
@@ -277,6 +312,17 @@ Item {
                     color: "#ff8166"
                     width: parent.width * timeline.visualPosition
                 }
+                Rectangle {
+                    visible: clipBar.editing && clipBar.marked
+                    x: parent.width * clipBar.start / timeline.to
+                    width: Math.max(2, parent.width * (clipBar.until - clipBar.start) / timeline.to)
+                    height: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: 3
+                    color: "#e6ffc493"
+                    Rectangle { width: 3; height: 18; y: -4; radius: 1; color: "#fff4ed" }
+                    Rectangle { anchors.right: parent.right; width: 3; height: 18; y: -4; radius: 1; color: "#fff4ed" }
+                }
                 Repeater {
                     model: player.chapters
                     delegate: Rectangle {
@@ -308,7 +354,7 @@ Item {
                 width: previewTime.width + 20
                 height: 30
                 x: Math.max(0, Math.min(parent.width - width, seekHover.point.position.x - width / 2))
-                y: -30
+                y: clipBar.editing ? -86 : -30
                 Txt {
                     id: previewTime
                     anchors.centerIn: parent
@@ -339,7 +385,7 @@ Item {
             }
             Txt {
                 leftPadding: 7
-                text: watch.time(timeline.pressed ? timeline.visualPosition * timeline.to : player.position) + "  /  " + watch.time(player.length)
+                text: Time.stamp(timeline.pressed ? timeline.visualPosition * timeline.to : player.position, clipBar.editing) + "  /  " + watch.time(player.length)
                 font.pixelSize: 14
             }
             Item {
@@ -391,7 +437,7 @@ Item {
                 ToolTip.text: Math.round(value) + "%"
             }
             Btn {
-                visible: player.chapters.length > 0
+                visible: player.chapters.length > 0 && (watch.width > 790 || !clipBar.editing)
                 glyph: "list-video"
                 tip: qsTr("Chapters")
                 onClicked: watch.togglePanel("chapters")

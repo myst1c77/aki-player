@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Aki Player
-GenericName=Anime Video Player
-GenericName[ru]=Плеер для аниме
-Comment=Watch local videos with Anime4K and frame interpolation
-Comment[ru]=Смотри локальные видео с Anime4K и повышением частоты кадров
+GenericName=Video Player
+GenericName[ru]=Видеоплеер
+Comment=Watch, trim and enhance local videos
+Comment[ru]=Просматривай, нарезай и улучшай локальные видео
 Exec=aki-player %f
 Icon=io.github.myst1c77.AkiPlayer
 Terminal=false

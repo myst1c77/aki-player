@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/myst1c77/aki-player/releases/tag/v1.2.0) · 2026-12-27
+
+### Windows, clips and offline export
+
+- Install for the current Windows user or extract the portable x64 ZIP. Open local videos from Explorer, with a CPU playback mode for basic drivers.
+- Mark a range, step frame by frame and preview it. Save H.264 MP4, ProRes 422 MOV or a full MKV with compatible tracks.
+- Export in the background, cancel, reopen a finished file or show it in its folder. Files with the same name are protected.
+- The new clip and export tools are also available on Linux. See the [Russian guide](README.ru.md) or [English guide](README.md).
+
+### Windows, нарезка и сохранение видео
+
+- Установщик для Windows x64 добавляет Aki в «Открыть с помощью». Есть также архив без установки и режим просмотра на процессоре.
+- Можно отмечать начало и конец клипа, перемещаться по кадрам и проверять фрагмент перед сохранением.
+- В Windows и Linux доступны экспорт в MP4, MOV ProRes и MKV, фоновая обработка и список последних сохранённых видео.
+
 ## [1.1.0](https://github.com/myst1c77/aki-player/releases/tag/v1.1.0) · 2026-12-21
 
 ### Playback controls

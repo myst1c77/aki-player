@@ -1,6 +1,6 @@
 # Components and licenses
 
-Aki Player’s own source is distributed under [GNU GPL version 3 only](LICENSE). Third-party files retain their original terms. The core build uses system libraries. The RPM contains no CUDA binaries, Python wheels, model weights or TensorRT engines.
+Aki Player’s own source is distributed under [GNU GPL version 3 only](LICENSE). Third-party files retain their original terms. Linux builds use system libraries. The [Windows component list and corresponding sources](packaging/windows/sources.md) cover the separately packaged DLLs, tools and fonts. The RPM contains no CUDA binaries, Python wheels, model weights or TensorRT engines.
 
 ## Files in this tree
 

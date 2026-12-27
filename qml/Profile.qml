@@ -56,6 +56,8 @@ Item {
     signal closed
     signal launch(var opts, bool save)
     signal reset
+    signal makeClip
+    signal saveVideo
     function present(kind, o) {
         mode = kind;
         fps = o.fps;
@@ -250,7 +252,7 @@ Item {
                             font.weight: Font.DemiBold
                         }
                         Txt {
-                            text: "Anime4K"
+                            text: player.software ? qsTr("CPU playback · available on export") : "Anime4K"
                             color: "#a8a6b9"
                             font.pixelSize: 14
                         }
@@ -258,6 +260,8 @@ Item {
                     Segment {
                         height: sheet.compact ? 40 : 44
                         objectName: "scale"
+                        enabled: !player.software
+                        opacity: enabled ? 1 : .45
                         width: parent.width
                         choices: [
                             {
@@ -349,6 +353,7 @@ Item {
             spacing: 10
             Btn {
                 objectName: "secondary"
+                visible: sheet.mode !== "open"
                 text: sheet.setup ? qsTr("Reset") : qsTr("Cancel")
                 font.pixelSize: 14
                 onClicked: {
@@ -362,6 +367,31 @@ Item {
                 height: 46
                 Layout.preferredHeight: 46
                 Layout.preferredWidth: 116
+            }
+            Btn {
+                objectName: "makeClip"
+                visible: sheet.mode === "open"
+                enabled: (sheet.meta.duration || 0) > 0
+                glyph: "scissors"
+                symbolSize: 17
+                text: qsTr("Clip")
+                outlined: true
+                font.pixelSize: 14
+                Layout.preferredHeight: 46
+                Layout.preferredWidth: 124
+                onClicked: sheet.makeClip()
+            }
+            Btn {
+                objectName: "exportFromProfile"
+                visible: sheet.mode === "open"
+                glyph: "download"
+                symbolSize: 17
+                text: qsTr("Export")
+                outlined: true
+                font.pixelSize: 14
+                Layout.preferredHeight: 46
+                Layout.preferredWidth: 124
+                onClicked: sheet.saveVideo()
             }
             Btn {
                 objectName: "confirm"

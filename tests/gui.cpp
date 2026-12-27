@@ -1,4 +1,7 @@
 #include "../app/player.h"
+#include "../app/exporter.h"
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QGuiApplication>
@@ -70,7 +73,11 @@ class QA {
     void drop(const QString &path, bool manual = false) {
         QMimeData m;
         m.setUrls({QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath())});
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+        QPointF pt{w->width() / 2., w->height() / 2.};
+#else
         QPoint pt{w->width() / 2, w->height() / 2};
+#endif
         auto mod = manual ? Qt::ShiftModifier : Qt::NoModifier;
         const auto actions = Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
         QDragEnterEvent enter(pt, actions, &m, Qt::LeftButton, mod);
@@ -118,6 +125,11 @@ class QA {
             return;
         }
         if (mode == "home") {
+            auto title = item("savedVideos")->property("text").toString();
+            click("language");
+            check(title != item("savedVideos")->property("text").toString(), "switch interface language");
+            click("language");
+            check(title == item("savedVideos")->property("text").toString(), "restore interface language");
             shot("home");
             if (!dir.isEmpty()) {
                 w->resize(1280, 640);
@@ -138,7 +150,7 @@ class QA {
         if (mode == "resume") {
             check(until([&] { return p->ready; }), "autoloaded");
             check(!item("profile")->property("display").toBool(), "no prompt");
-            check(p->applied["fps"].toInt() == f.toInt() && p->applied["scale"].toInt() == h.toInt(),
+            check(p->applied["fps"].toInt() == f.toInt() && p->applied["scale"].toInt() == (p->software ? 0 : h.toInt()),
                   "defaults restored");
             QTest::qWait(1200);
             return;
@@ -148,13 +160,90 @@ class QA {
             until([&] { return !p->selection["thumb"].toString().isEmpty(); }, 2800);
         QTest::qWait(155);
         shot("profile");
+        if (mode == "clip" || mode == "exportcancel") {
+            auto exporter = qobject_cast<Exporter *>(QQmlEngine::contextForObject(w)
+                                ->contextProperty("exporter").value<QObject *>());
+            check(exporter != nullptr, "export service");
+            auto sheet = item("saveSheet");
+            if (mode == "exportcancel") {
+                click("exportFromProfile");
+                check(sheet->isVisible(), "export from picker");
+                click("exportScale-2160");
+                click("exportDevice-true");
+                click("exportStart");
+                check(exporter->busy(), "encoding started");
+                const auto dest = exporter->path;
+                click("cancelJob");
+                check(until([&] { return exporter->phase == "cancelled"; }), "cancel completed");
+                check(!QFileInfo::exists(dest) && QFileInfo::exists(video), "no partial video");
+                return;
+            }
+            click("makeClip");
+            check(until([&] { return p->ready && p->paused; }), "clip view opens paused");
+            auto bar = item("clipBar");
+            check(bar->isVisible(), "clip controls visible");
+            auto go = [&](double t) {
+                p->seek(t);
+                QTest::qWait(450);
+                check(std::abs(p->position - t) < .06, "exact seek");
+            };
+            go(1.25);
+            key(Qt::Key_Period);
+            check(until([&] { return p->paused && p->position > 1.27; }), "step forward");
+            key(Qt::Key_Comma);
+            check(until([&] { return p->paused && p->position < 1.27; }), "step back");
+            key(Qt::Key_BracketLeft);
+            go(3.25);
+            key(Qt::Key_BracketRight);
+            check(std::abs(bar->property("until").toDouble() - bar->property("start").toDouble() - 2) < .01,
+                  "two second selection");
+            shot("clip");
+            const auto view = w->grabWindow();
+            check(!view.isNull() && view.pixelColor(view.width()/3, view.height()/2).alpha() == 255,
+                  "video surface is opaque");
+            click("previewSelection");
+            check(until([&] { return !p->paused && p->position < 2.5; }, 2500), "preview jumps to start");
+            check(until([&] { return p->paused && std::abs(p->position - 3.25) < .3; }, 5000),
+                  "preview stops at end");
+            w->resize(780, 525);
+            QTest::qWait(200);
+            shot("small-clip");
+            click("saveClip");
+            check(sheet->isVisible() && sheet->property("useClip").toBool(), "export selected range");
+            shot("small-export");
+            auto changePath = item("chooseDestination");
+            check(changePath->mapToScene(changePath->boundingRect().bottomLeft()).y() < w->height() - 50,
+                  "save location fits a small window");
+            w->resize(1140, 728);
+            QTest::qWait(220);
+            click("exportFps-60");
+            click("exportDevice-true");
+            shot("export");
+            click("exportStart");
+            check(until([&] { return !exporter->busy(); }, 30000), "export settled");
+            check(exporter->phase == "done" && QFileInfo(exporter->path).size() > 0,
+                  "output saved " + exporter->failure + " " + exporter->details);
+            shot("saved");
+            click("jobPrimary");
+            check(until([&] { return p->ready && p->video["path"].toString() == exporter->path; }),
+                  "play saved video");
+            check(std::abs(p->length - 2) < .1 && std::abs(p->video["fps"].toDouble() - 60) < .1,
+                  "decoded saved clip duration and frame rate");
+            check(p->applied["scale"].toInt() == 0 && p->applied["fps"].toInt() == 0,
+                  "do not reprocess saved copy");
+            QTest::keyClick(w, Qt::Key_J, Qt::ControlModifier);
+            check(until([&] { return sheet->property("history").toBool(); }), "recent exports");
+            shot("history");
+            return;
+        }
         if (mode == "home") {
             w->resize(780, 525);
             shot("profile-small");
             w->resize(1140, 728);
             QTest::qWait(160);
             click("fps-120");
-            click("scale-2160");
+            if (!p->software)
+                click("scale-2160");
             click(p->hasFlow() ? "engine-flow" : "engine-blend");
             click("remember");
             shot("profile-remember");
@@ -175,7 +264,8 @@ class QA {
             return;
         }
         click("fps-" + f);
-        click("scale-" + h);
+        if (!p->software)
+            click("scale-" + h);
         if (f != "0")
             click("engine-" + e);
         click("confirm");
@@ -308,7 +398,7 @@ class QA {
                   "fps only");
             key(Qt::Key_F4);
             check(until([&] {
-                      return p->ready && p->method != "off" && p->applied["scale"].toInt() == 1440;
+                      return p->ready && p->method != "off" && p->applied["actualScale"].toInt() == (p->software ? 0 : 1440);
                   }),
                   "both");
             key(Qt::Key_F5);
@@ -316,7 +406,7 @@ class QA {
             key(Qt::Key_F2);
             check(until([&] {
                       return p->ready && p->applied["fps"].toInt() == 0 &&
-                             p->applied["scale"].toInt() == 1440;
+                             p->applied["actualScale"].toInt() == (p->software ? 0 : 1440);
                   }),
                   "scale only");
             p->seek(5.5);
@@ -352,7 +442,8 @@ class QA {
             click("liveSettings");
             shot("during");
             click("fps-48");
-            click("scale-0");
+            if (!p->software)
+                click("scale-0");
             click("confirm");
             check(until([&] { return p->ready && p->applied["fps"].toInt() == 48; }), "changed profile");
             check(p->paused, "pause after changing");

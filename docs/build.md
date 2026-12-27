@@ -4,7 +4,7 @@
 
 The core builds offline once dependencies are installed. Use C++20, CMake 3.22+, Qt 6.6+ with Qt Quick, Linguist and the SVG image plugin, and libmpv 0.38+ (client API 2.3+). Both `ffmpeg` and `ffprobe` must be on PATH. The GPU module is optional.
 
-## Fedora 44
+## Fedora 45
 
 
 ```sh

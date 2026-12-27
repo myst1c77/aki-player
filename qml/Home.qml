@@ -6,6 +6,7 @@ Item {
     property bool unobstructed: true
     signal choose
     signal keysHelp
+    signal showSaved
     signal preferences
     readonly property real side: Math.round(width * .068)
     readonly property bool small: width < 935 || height < 610
@@ -79,6 +80,36 @@ Item {
         }
     }
     Btn {
+        objectName: "language"
+        anchors.right: saved.left
+        anchors.rightMargin: 10
+        y: gear.y
+        width: 48
+        height: 40
+        soft: true
+        outlined: true
+        text: player.language === "ru" ? "EN" : "RU"
+        font.pixelSize: 13
+        tip: player.language === "ru" ? "English" : "Русский"
+        onClicked: player.toggleLanguage()
+    }
+    Btn {
+        id: saved
+        objectName: "savedVideos"
+        anchors.right: keys.left
+        anchors.rightMargin: 10
+        y: gear.y
+        height: 40
+        glyph: "list-video"
+        symbolSize: 18
+        soft: true
+        outlined: true
+        text: qsTr("Saved videos")
+        font.pixelSize: 14
+        onClicked: home.showSaved()
+    }
+    Btn {
+        id: keys
         anchors.right: gear.left
         anchors.rightMargin: 10
         y: gear.y
