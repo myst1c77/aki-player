@@ -8,6 +8,7 @@
 #include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <stdexcept>
 namespace {
@@ -223,6 +224,11 @@ class QA {
             check(until([&] { return !exporter->busy(); }, 30000), "export settled");
             check(exporter->phase == "done" && QFileInfo(exporter->path).size() > 0,
                   "output saved " + exporter->failure + " " + exporter->details);
+            // The progress view and result view have different footer positions.
+            // Wait for the new layout before locating the Play button.
+            QSignalSpy presented(w, &QQuickWindow::frameSwapped);
+            w->update();
+            check(presented.wait(3000), "saved view presented");
             shot("saved");
             click("jobPrimary");
             check(until([&] { return p->ready && p->video["path"].toString() == exporter->path; }),
